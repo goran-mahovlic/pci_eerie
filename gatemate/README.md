@@ -97,6 +97,19 @@ PASS, no receiver error in L0. What the models found and what was fixed: `REPORT
 IO_SA_A1, CLKREQ# (IO_SA_B3) held low. SerDes: 2.5 Gb/s from 100 MHz, the GS<->M2 2.5G link recipe.
 `SEED=1 SRNS=1 syn/m2_pcie.sh M2B_s1` (yosys + nextpnr `--tmg-ripup` + `gmpack --reset`).
 
+SRNS=1 with `EERIE_SKP_EB2` (two writes per clock, FIFO in flip-flops, 63 % CPE_LT) does not route. The SRNS=1 bitstream
+uses `rtl/eerie_skp_ebb.v` instead (`EERIE_SKP_EBB`, TASK-6176): the same add/remove decision as EB2, words paired so that
+one 150-bit pair per clock goes into a dual-clock FIFO in CC_BRAM; 57 % CPE_LT. It routes only with a sparser placement:
+
+```
+SEED=2 SRNS=1 CCF=syn/m2v001_pcie_led.ccf EXTRA_DEFS="M2_LED EERIE_SKP_EBB" \
+  PNR_OPTS="--tmg-ripup --placer-heap-beta 0.8" syn/m2_pcie.sh M2P_s2     # PCLK 33.27 / wclk 35.46 MHz PASS, hold 0
+sim/ser/reg_ebb.sh                                                         # 13/13 PASS (mjerenja/ser/reg_ebb.txt)
+```
+
+With the default `--placer-heap-beta 0.9` the router stays at 200-800 overused wires. The CC_SERDES block of that
+bitstream is byte-identical to the SRNS=0 one (186 B). Not tested on hardware yet (the ULX5M-M2 v001 test setup was retired).
+
 ## Gen2: EERIE_W16 (128-bit PIPE, 5.0 GT/s at 31.25 MHz, TASK-6173)
 
 5.0 GT/s with 8 symbols per clock would need a 62.5 MHz PIPE clock, out of reach on GateMate. `EERIE_W16` puts the

@@ -1,0 +1,14 @@
+ebb_ppm0 | PASS | Checker: 59 rules, 0 violations | L0 at 89.757 us | COM lanes 7 645 8 7 7 585 7 7 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 0 err 1 under 0; RX buffer errors 0; ppm 0 | fails: none
+ebb_ppm-600 | PASS | Checker: 59 rules, 0 violations | L0 at 89.703 us | COM lanes 6 645 9 7 7 630 7 7 | rx_err L0 0, all 0; RxStatus SKP+ 0 SKP- 0 err 1 under 0; RX buffer errors 0; ppm -600 | fails: none
+ebb_ppm-300 | PASS | Checker: 59 rules, 0 violations | L0 at 89.794 us | COM lanes 6 7 647 8 7 7 657 7 | rx_err L0 0, all 0; RxStatus SKP+ 0 SKP- 0 err 1 under 0; RX buffer errors 0; ppm -300 | fails: none
+ebb_ppm1000 | PASS | Checker: 59 rules, 0 violations | L0 at 90.199 us | COM lanes 13 646 13 1 13 643 12 1 | rx_err L0 0, all 0; RxStatus SKP+ 0 SKP- 47 err 1 under 0; RX buffer errors 0; ppm 1000 | fails: none
+ebb_ppm300 | PASS | Checker: 59 rules, 0 violations | L0 at 89.976 us | COM lanes 8 646 9 7 7 603 7 7 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 7 err 1 under 0; RX buffer errors 0; ppm 300 | fails: none
+ebb_ppm-1000 | PASS | Checker: 59 rules, 0 violations | L0 at 89.668 us | COM lanes 4 5 649 8 5 4 617 7 | rx_err L0 0, all 1; RxStatus SKP+ 23 SKP- 0 err 1 under 0; RX buffer errors 0; ppm -1000 | fails: none
+ebb_ppm600 | PASS | Checker: 59 rules, 0 violations | L0 at 90.035 us | COM lanes 654 3 10 6 622 5 9 4 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 32 err 1 under 0; RX buffer errors 0; ppm 600 | fails: none
+cc_ppm0 | PASS | Checker: 59 rules, 0 violations | L0 at 86.845 us | COM lanes 7 610 7 7 8 585 7 6 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 0 err 1 under 0; RX buffer errors 0; ppm 0 | fails: none
+ebbacc_ppm600 | PASS | Checker: 59 rules, 0 violations | L0 at 90.035 us | COM lanes 654 3 10 6 622 5 9 4 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 32 err 1 under 0; RX buffer errors 0; ppm 600 | fails: none
+ebb_seed4 | PASS | Checker: 59 rules, 0 violations | L0 at 89.976 us | COM lanes 8 646 9 7 7 603 7 7 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 7 err 1 under 0; RX buffer errors 0; ppm 300 | fails: none
+ebbacc_ppm-600 | PASS | Checker: 59 rules, 0 violations | L0 at 89.703 us | COM lanes 6 645 9 7 7 630 7 7 | rx_err L0 0, all 0; RxStatus SKP+ 0 SKP- 0 err 1 under 0; RX buffer errors 0; ppm -600 | fails: none
+ebb_seed2 | PASS | Checker: 59 rules, 0 violations | L0 at 89.976 us | COM lanes 8 646 9 7 7 603 7 7 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 7 err 1 under 0; RX buffer errors 0; ppm 300 | fails: none
+ebb_seed3 | PASS | Checker: 59 rules, 0 violations | L0 at 89.88 us | COM lanes 7 7 7 648 7 7 7 604 | rx_err L0 0, all 1; RxStatus SKP+ 0 SKP- 1 err 1 under 0; RX buffer errors 0; ppm 300 | fails: none
+REG_DONE 2026-11-30T08:18:50+00:00
