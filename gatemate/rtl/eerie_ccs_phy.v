@@ -22,6 +22,15 @@ module eerie_ccs_phy #(
     parameter       RX_POL_INV = 0,      // board P/N swap on the RX pair (the LTSSM also inverts by itself)
     parameter       TX_NEG     = 1,      // TX data from a falling-edge register (SerDes ports are not timed)
     parameter       RXDET_TMO  = 1023,   // PCLKs to wait for RX_DETECT_DONE; then report "present" (0: wait forever)
+    // TASK-6395 (build option EERIE_TXEI_DLY, default off = the old path): TxElecIdle follows the data to the pins.
+    // The SerDes idles its pins at once, a word reaches them ~4.5 PCLK after it was given, so the last words
+    // (the EIOS before Recovery.Speed / Hot Reset / Disabled) were cut. 1: idle 5 PCLK late, back 4 PCLK late
+    // (openCologne-PCIE 0919ae0, PIPE 8.16/8.19, Base 2.1 4.2.4.2); PhyStatus of a PowerDown change waits 7 PCLK.
+`ifdef EERIE_TXEI_DLY
+    parameter       TXEI_DLY   = 1,
+`else
+    parameter       TXEI_DLY   = 0,
+`endif
     // the PLL and the analog part: 2.5 Gb/s from 100 MHz, recipe GS<->M2 2.5G "zadano CPM4" (TASK-5979)
     parameter [5:0] PLL_FCNTRL      = 6'd58,
     parameter [5:0] PLL_MAIN_DIVSEL = 6'd27,
@@ -113,11 +122,24 @@ module eerie_ccs_phy #(
     wire rx_buf_rst = rbr[3];
 
     // ---------------- TX ----------------
+    // TxElecIdle to the pins: as given (TXEI_DLY = 0) or 5 PCLK late into idle, 4 PCLK late out of it
+    wire txei_l;
+    generate if (TXEI_DLY) begin : g_eid
+        reg [4:0] eid = 5'h1F;              // TxElecIdle 1..5 PCLK ago
+        if (TX_NEG) begin : g_n
+            always @(negedge pclk) eid <= prst ? 5'h1F : {eid[3:0], txelecidle};
+        end else begin : g_p
+            always @(posedge pclk) eid <= prst ? 5'h1F : {eid[3:0], txelecidle};
+        end
+        assign txei_l = eid[4] & eid[3];    // 5 late into idle (both), 4 late out (eid[3] low)
+    end else begin : g_eio
+        assign txei_l = txelecidle;
+    end endgenerate
     reg [63:0] txq = 64'd0; reg [7:0] txkq = 8'd0; reg txeiq = 1'b1, detq = 1'b0;
     generate if (TX_NEG) begin : g_txn
-        always @(negedge pclk) begin txq <= txdata; txkq <= txdatak; txeiq <= txelecidle | prst; detq <= txdetectrx; end
+        always @(negedge pclk) begin txq <= txdata; txkq <= txdatak; txeiq <= txei_l | prst; detq <= txdetectrx; end
     end else begin : g_txp
-        always @(*) begin txq = txdata; txkq = txdatak; txeiq = txelecidle | prst; detq = txdetectrx; end
+        always @(*) begin txq = txdata; txkq = txdatak; txeiq = txei_l | prst; detq = txdetectrx; end
     end endgenerate
 
     ccfpga_serdes #(
@@ -235,7 +257,7 @@ module eerie_ccs_phy #(
         evp <= 1'b0;
         if (prst || !phy_rdy) begin pdc <= 3'd0; detw <= 1'b0; dcnt <= 11'd0; end
         else begin
-            if (powerdown != pdq) pdc <= 3'd4;
+            if (powerdown != pdq) pdc <= TXEI_DLY ? 3'd7 : 3'd4;   // TXEI_DLY: the line idle first
             else if (pdc != 3'd0) begin pdc <= pdc - 1'b1; if (pdc == 3'd1) begin evp <= 1'b1; evs <= 3'b000; end end
             if (txdetectrx && !detp) begin detw <= 1'b1; dcnt <= 11'd0; end
             else if (detw) begin
