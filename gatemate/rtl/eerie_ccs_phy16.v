@@ -22,6 +22,16 @@ module eerie_ccs_phy16 #(
     parameter       RX_POL_INV = 0,      // board P/N swap on the RX pair (the LTSSM also inverts by itself)
     parameter       RX_PAIR    = 0,      // 0/1: which received 64-bit word starts a 128-bit PIPE word
     parameter       RXDET_TMO  = 1023,   // PCLKs to wait for RX_DETECT_DONE; then report "present" (0: wait forever)
+    // TASK-6395 (build option EERIE_TXEI_DLY, default off = the old path): TxElecIdle follows the data to the pins.
+    // The SerDes idles its pins at once, a 64-bit word reaches them ~4.5 PLL clocks after it was given, so the
+    // last words (the EIOS before Recovery.Speed / Hot Reset / Disabled) were cut. 1: idle 5 PLL clocks late,
+    // back 4 late (openCologne-PCIE 0919ae0); a Rate change waits until TxElecIdle has been high 4 PCLK (the line
+    // idle: the PLL stops in a rate change), PhyStatus of a PowerDown change waits 6 PCLK.
+`ifdef EERIE_TXEI_DLY
+    parameter       TXEI_DLY   = 1,
+`else
+    parameter       TXEI_DLY   = 0,
+`endif
     // the PLL and the analog part: 5 GHz from 100 MHz, M3 = 2 (2.5 Gb/s) at reset; recipe GS<->M2 "zadano CPM4"
     parameter [5:0] PLL_FCNTRL      = 6'd58,
     parameter [5:0] PLL_MAIN_DIVSEL = 6'd27,
@@ -96,11 +106,14 @@ module eerie_ccs_phy16 #(
     reg        cur_rate = 1'b0, rbusy = 1'b0, rq_t = 1'b0, rq_rate = 1'b0, rdone = 1'b0;
     reg [2:0]  ak_s = 3'b000;
     wire       ak_t;
+    reg [2:0]  eic = 3'd0;                   // PCLKs TxElecIdle has been high (TXEI_DLY: the line idle at 4)
+    always @(posedge pclk) eic <= !txelecidle ? 3'd0 : (eic == 3'd7) ? eic : eic + 1'b1;
+    wire       txei_ok = (TXEI_DLY == 0) || eic[2];
     always @(posedge pclk) begin
         ak_s <= {ak_s[1:0], ak_t};
         rdone <= 1'b0;
         if (prst) begin cur_rate <= 1'b0; rbusy <= 1'b0; rq_t <= ak_s[2]; end
-        else if (!rbusy && rate != cur_rate && rdy1) begin rbusy <= 1'b1; rq_rate <= rate; rq_t <= ~rq_t; end
+        else if (!rbusy && rate != cur_rate && rdy1 && txei_ok) begin rbusy <= 1'b1; rq_rate <= rate; rq_t <= ~rq_t; end
         else if (rbusy && ak_s[2] == rq_t && trd[2]) begin rbusy <= 1'b0; cur_rate <= rq_rate; rdone <= 1'b1; end
     end
     // ---------------- rate change: clk_cfg sequencer ----------------
@@ -145,7 +158,12 @@ module eerie_ccs_phy16 #(
     end
     // TX data to the SerDes from a falling-edge register (SerDes ports are not timed)
     reg [63:0] txq = 64'd0; reg [7:0] txkq = 8'd0; reg txeiq = 1'b1, detq = 1'b0;
-    always @(negedge clk_pll) begin txq <= txg; txkq <= txkg; txeiq <= txeig; detq <= detg; end
+    reg [4:0] eid = 5'h1F;                   // TXEI_DLY: TxElecIdle 1..5 PLL clocks ago
+    always @(negedge clk_pll) begin
+        txq <= txg; txkq <= txkg; detq <= detg;
+        eid <= {eid[3:0], txeig};
+        txeiq <= TXEI_DLY ? (eid[4] & eid[3]) : txeig;   // 5 late into idle, 4 late out
+    end
 
     ccfpga_serdes #(
         .PLL_FCNTRL(PLL_FCNTRL), .PLL_MAIN_DIVSEL(PLL_MAIN_DIVSEL), .PLL_OUT_DIVSEL(2'd1),
@@ -268,7 +286,7 @@ module eerie_ccs_phy16 #(
         if (prst || !rdy1) begin pdc <= 3'd0; detw <= 1'b0; dcnt <= 11'd0; end
         else begin
             if (rdone) begin evp <= 1'b1; evs <= 3'b000; end
-            if (powerdown != pdq) pdc <= 3'd4;
+            if (powerdown != pdq) pdc <= TXEI_DLY ? 3'd6 : 3'd4;   // TXEI_DLY: the line idle first
             else if (pdc != 3'd0) begin pdc <= pdc - 1'b1; if (pdc == 3'd1) begin evp <= 1'b1; evs <= 3'b000; end end
             if (txdetectrx && !detp) begin detw <= 1'b1; dcnt <= 11'd0; end
             else if (detw) begin
